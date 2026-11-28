@@ -3,11 +3,12 @@
 End-to-end checks of the optional OAuth authorization server and of OAuth access tokens on `/mcp`: a real CitOmni HTTP app with `citomni/kernel`, `citomni/http`, `citomni/infrastructure`, this package and `league/oauth2-server`, served by PHP's built-in web server and driven with raw HTTP requests. No database and no network beyond 127.0.0.1. No case connects to a real OAuth client such as ChatGPT.
 
 ```
-composer install
 php tests/oauth/run.php
 ```
 
 Expected: `52 passed, 0 failed, 2 skipped`
+
+The suite needs the packages, `league/oauth2-server` included. Without them in `CITOMNI_TEST_VENDOR`, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`; the [README](../../README.md#testing) says what the directory must hold.
 
 With multi-process checks:
 

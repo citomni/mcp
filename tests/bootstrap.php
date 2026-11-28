@@ -20,21 +20,23 @@ declare(strict_types=1);
  * A suite installs its CLI guard and its error handler, then requires this file.
  *
  * Provides:
- * - Composer's autoloader from the package's vendor/, so "composer install"
- *   must have run in the package root. The suites replace no framework class
- *   with a class_alias double, and mcp/sdk is a Composer dependency, so they
- *   load the real packages.
+ * - The class loading of tests/autoload.php: Composer's autoloader of the app's
+ *   vendor/ in CITOMNI_TEST_VENDOR, with this package's src/ and tests/ in
+ *   front of it. The suites replace no framework class with a class_alias
+ *   double, and mcp/sdk is a Composer dependency, so they load the real
+ *   packages.
  * - The case runner: test() runs one named case and reports PASS or FAIL;
  *   parallel() runs a multi-process case only with CITOMNI_TEST_PARALLEL=1 and
- *   reports SKIP otherwise; done() prints the totals and ends the suite with
- *   its exit code.
+ *   reports SKIP otherwise; skipWithout() ends a suite as skipped when the
+ *   packages it loads are missing; done() prints the totals and ends the suite
+ *   with its exit code.
  * - check() and tempDir().
  *
  * Notes:
  * - Files a suite writes live below one run directory,
  *   citomni_mcp_<suite>_test_<random> under sys_get_temp_dir(), created on
  *   first use and removed at shutdown. Nothing else is ever removed.
- * - parallel() is the only way a case is skipped.
+ * - Within a suite, parallel() is the only way a case is skipped.
  */
 
 /** A failed check: the case fails with the check's message. */
@@ -54,11 +56,7 @@ function fail(string $message): never {
 }
 
 
-if (!\is_file(\dirname(__DIR__) . '/vendor/autoload.php')) {
-	fail('vendor/autoload.php not found. Run "composer install" in the package root first.');
-}
-
-require \dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/autoload.php';
 
 // The run directory of this suite; the suite is the directory of the script PHP started.
 \define('MCP_TEST_RUN_DIR', \sys_get_temp_dir() . '/citomni_mcp_' . \basename(\dirname(\get_included_files()[0])) . '_test_' . \bin2hex(\random_bytes(6)));
@@ -138,6 +136,55 @@ function done(): never {
 
 	\fwrite(\STDOUT, "{$passed} passed, {$failed} failed" . ($skipped > 0 ? ", {$skipped} skipped" : '') . "\n");
 	exit($failed === 0 ? 0 : 1);
+}
+
+
+/**
+ * End the suite as skipped unless CITOMNI_TEST_VENDOR holds Composer's autoloader and every
+ * package the suite loads.
+ *
+ * A package that is missing where the suite runs is no fault, so the suite reports one skip
+ * instead of failing every case. The packages load only through Composer's autoloader, so
+ * the directory must be an app's vendor/. A suite calls this right after it requires this
+ * file, before its first case and before it starts a server.
+ *
+ * Behavior:
+ * - Returns when CITOMNI_TEST_VENDOR holds autoload.php and every package as <vendor>/<name>.
+ * - Otherwise reports SKIP <suite>: <reason> on stdout, naming what is missing and saying
+ *   why, prints the totals and exits 0.
+ *
+ * @param string ...$names Composer names, such as mcp/sdk.
+ * @return void
+ */
+function skipWithout(string ...$names): void {
+	global $skipped;
+
+	// getenv() returns false when the variable is unset; the cast makes that ''.
+	$vendor = (string)\getenv('CITOMNI_TEST_VENDOR');
+
+	$missing = [];
+	if ($vendor === '' || !\is_file($vendor . '/autoload.php')) {
+		$missing[] = "Composer's autoload.php";
+	}
+	foreach ($names as $name) {
+		if ($vendor === '' || !\is_file($vendor . '/' . $name . '/composer.json')) {
+			$missing[] = $name;
+		}
+	}
+
+	if ($missing === []) {
+		return;
+	}
+
+	$reason = $vendor === ''
+		? "set CITOMNI_TEST_VENDOR to an app's vendor/, which holds Composer's autoloader and the packages as <vendor>/<name>."
+		: 'not found in ' . $vendor . '.';
+
+	// The main script is the suite, so the name matches the runner's "== <suite>/<script>" heading.
+	$script = \get_included_files()[0];
+	++$skipped;
+	\fwrite(\STDOUT, 'SKIP ' . \basename(\dirname($script)) . '/' . \basename($script) . ': Needs ' . \implode(', ', $missing) . '; ' . $reason . "\n");
+	done();
 }
 
 

@@ -31,6 +31,8 @@ use Lcobucci\JWT\Signer\Rsa\Sha256;
  * Notes:
  * - The two redemption races start worker processes and run only with
  *   CITOMNI_TEST_PARALLEL=1; otherwise they report SKIP.
+ * - Needs the packages, league/oauth2-server included, in the app's vendor/ in
+ *   CITOMNI_TEST_VENDOR (see tests/autoload.php), and is skipped without them.
  * - A server that cannot be started stops the suite; it is not a reason to skip.
  * - See README.md next to this file for what the cases cover.
  */
@@ -50,6 +52,9 @@ if (\PHP_SAPI !== 'cli') {
 });
 
 require \dirname(__DIR__) . '/bootstrap.php';
+
+skipWithout('citomni/http', 'citomni/infrastructure', 'league/oauth2-server', 'mcp/sdk', 'nyholm/psr7');
+
 require \dirname(__DIR__) . '/Support/OAuthFixture.php';
 
 test('OAuth disabled returns 404 on every new endpoint and preserves fixed tokens', function (): void {

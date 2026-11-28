@@ -357,12 +357,13 @@ Configuration errors and failures to build the server do not appear here. They r
 
 ## Testing
 
-The tests follow the [CitOmni testing guide](https://github.com/citomni/docs/blob/main/contribute/testing-guide.md): standalone suites in plain PHP, one per area, each run in its own process, without a test framework. No suite replaces a framework class with a `class_alias` double. The suites use the real packages, `league/oauth2-server` from `require-dev` included, so they load Composer's autoloader from the package's `vendor/`. Install the dependencies first:
+The tests follow the [CitOmni testing guide](https://github.com/citomni/docs/blob/main/contribute/testing-guide.md): standalone suites in plain PHP, one per area, each run in its own process, without a test framework. No suite replaces a framework class with a `class_alias` double. The suites use the real packages, `league/oauth2-server` from `require-dev` included, so they load Composer's autoloader. Only apps have a `vendor/`, so `composer install` never runs in the package: the suites take Composer's autoloader and the packages from the directory in `CITOMNI_TEST_VENDOR`, which must be an app's `vendor/`, and load this package from its own `src/` and `tests/`. A suite whose packages are not there is skipped with one `SKIP` line. The `oauth` and `browser` suites also need `league/oauth2-server`, which an app's `vendor/` holds only when the app requires it.
 
 ```bash
-composer install
 php tests/run.php
 ```
+
+In an app that installs the package, `php tests/run.php citomni/mcp` in the app root runs the suites with the app's packages, as [citomni/demo-app](https://github.com/citomni/demo-app/blob/main/tests/README.md) describes.
 
 `composer test` runs the same command, and `php tests/http/run.php` runs one suite.
 

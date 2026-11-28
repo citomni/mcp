@@ -123,7 +123,7 @@ function oauthApp(array $overlay = []): array {
 		. '$_SERVER["HTTPS"] = isset($_SERVER["HTTP_X_TEST_INSECURE"]) ? "off" : "on"; $_SERVER["SERVER_PORT"] = isset($_SERVER["HTTP_X_TEST_INSECURE"]) ? 80 : 443; '
 		. 'define("CITOMNI_START_NS", hrtime(true)); define("CITOMNI_ENVIRONMENT", "dev"); '
 		. 'define("CITOMNI_PUBLIC_PATH", __DIR__); define("CITOMNI_APP_PATH", dirname(__DIR__)); '
-		. 'require ' . \var_export(\dirname(__DIR__, 2) . '/vendor/autoload.php', true) . '; '
+		. 'require ' . \var_export(\dirname(__DIR__) . '/autoload.php', true) . '; '
 		. '\\CitOmni\\Http\\Kernel::run(__DIR__);');
 	$server = HttpServer::start($dir) ?? fail('Cannot start PHP\'s built-in web server: ' . HttpServer::$lastFailure);
 	$GLOBALS['oauthApps'][] = $dir;

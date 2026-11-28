@@ -31,7 +31,8 @@ use CitOmni\Mcp\Tests\Support\HttpServer;
  *
  * Notes:
  * - The suite replaces no framework class, so it loads the real packages and
- *   mcp/sdk through Composer's autoloader (see tests/bootstrap.php).
+ *   mcp/sdk through the Composer autoloader of the app's vendor/ in
+ *   CITOMNI_TEST_VENDOR (see tests/autoload.php), and is skipped without them.
  * - A server that cannot be started stops the suite; it is not a reason to skip.
  * - See README.md next to this file for what the cases cover.
  */
@@ -51,6 +52,8 @@ if (\PHP_SAPI !== 'cli') {
 });
 
 require \dirname(__DIR__) . '/bootstrap.php';
+
+skipWithout('citomni/http', 'citomni/infrastructure', 'mcp/sdk', 'nyholm/psr7');
 
 
 // ----------------------------------------------------------------
@@ -88,7 +91,7 @@ function writeApp(array $cfg, ?array $secrets): string {
 		. "define('CITOMNI_ENVIRONMENT', 'dev');\n"
 		. "define('CITOMNI_PUBLIC_PATH', __DIR__);\n"
 		. "define('CITOMNI_APP_PATH', \\dirname(__DIR__));\n"
-		. 'require ' . \var_export(\dirname(__DIR__, 2) . '/vendor/autoload.php', true) . ";\n"
+		. 'require ' . \var_export(\dirname(__DIR__) . '/autoload.php', true) . ";\n"
 		. "\\CitOmni\\Http\\Kernel::run(__DIR__);\n");
 
 	return $dir;

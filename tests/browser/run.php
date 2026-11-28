@@ -30,6 +30,8 @@ use CitOmni\Mcp\Tests\Support\HttpServer;
  *   php tests/browser/run.php
  *
  * Notes:
+ * - Needs the packages, league/oauth2-server included, in the app's vendor/ in
+ *   CITOMNI_TEST_VENDOR (see tests/autoload.php), and is skipped without them.
  * - Needs Chrome, Chromium or Edge in its standard install location or on PATH. Without one the
  *   suite fails; it does not skip.
  * - Both origins use a certificate generated for the run, and the browser ignores certificate
@@ -58,6 +60,9 @@ if (\PHP_SAPI !== 'cli') {
 });
 
 require \dirname(__DIR__) . '/bootstrap.php';
+
+skipWithout('citomni/http', 'citomni/infrastructure', 'league/oauth2-server', 'mcp/sdk', 'nyholm/psr7');
+
 require \dirname(__DIR__) . '/Support/OAuthFixture.php';
 
 

@@ -102,11 +102,10 @@ Rebuild the HTTP config and routes cache and refresh the web server's OPcache wh
 ## Tests
 
 ```sh
-composer install
 php tests/run.php
 ```
 
-The `oauth` suite uses the real CitOmni HTTP kernel and League library, ephemeral keys, local HTTP servers with simulated trusted TLS termination, and, with `CITOMNI_TEST_PARALLEL=1`, two worker processes for redemption races. The `browser` suite runs the approval page in headless Chrome, Chromium, or Edge over real local TLS, for browser-generated headers, CSP redirects, cookies, and denial; it needs one of those browsers and fails without one. Their READMEs, [oauth](../tests/oauth/README.md) and [browser](../tests/browser/README.md), list the cases. Before releasing OAuth changes, also run `tests/run.php` with `CITOMNI_TEST_PARALLEL=1` for the redemption races. Neither suite connects to a real ChatGPT account. Both generate RSA keys; on Windows they use the `openssl.cnf` of the PHP installation.
+The suites take Composer's autoloader and the packages from an app's `vendor/` in `CITOMNI_TEST_VENDOR`, as the [README](../README.md#testing) describes, and the `oauth` and `browser` suites need `league/oauth2-server` there. The `oauth` suite uses the real CitOmni HTTP kernel and League library, ephemeral keys, local HTTP servers with simulated trusted TLS termination, and, with `CITOMNI_TEST_PARALLEL=1`, two worker processes for redemption races. The `browser` suite runs the approval page in headless Chrome, Chromium, or Edge over real local TLS, for browser-generated headers, CSP redirects, cookies, and denial; it needs one of those browsers and fails without one. Their READMEs, [oauth](../tests/oauth/README.md) and [browser](../tests/browser/README.md), list the cases. Before releasing OAuth changes, also run `tests/run.php` with `CITOMNI_TEST_PARALLEL=1` for the redemption races. Neither suite connects to a real ChatGPT account. Both generate RSA keys; on Windows they use the `openssl.cnf` of the PHP installation.
 
 ## References
 

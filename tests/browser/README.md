@@ -3,11 +3,12 @@
 Browser checks of the OAuth approval page: a real CitOmni HTTP app with OAuth enabled, used through headless Chrome, Chromium or Edge over real TLS. The cases cover what only a browser produces or enforces, which the raw requests of the `oauth` suite cannot show: `Origin` and `Sec-Fetch-Site` on the approval form, CSP `form-action` across the redirect to the callback, `Referer` at the callback, and the approval cookie. No database and no network beyond 127.0.0.1. No case connects to a real OAuth client such as ChatGPT.
 
 ```
-composer install
 php tests/browser/run.php
 ```
 
 Expected: `6 passed, 0 failed`
+
+The suite needs the packages, `league/oauth2-server` included. Without them in `CITOMNI_TEST_VENDOR`, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`; the [README](../../README.md#testing) says what the directory must hold.
 
 `PASS` lines go to stdout and `FAIL` lines to stderr. The last line holds the totals, and the exit code is 1 when a case fails. `php tests/run.php` runs this suite with the others.
 
