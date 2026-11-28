@@ -24,8 +24,8 @@ namespace CitOmni\Mcp\Boot;
  *
  * Rules:
  * - Constants only: No IO, no runtime branching and no environment reads.
- * - Ship a baseline for every cfg path the package reads, with a comment on what each key
- *   controls and its unit.
+ * - Ship a baseline for every cfg path of its own that the package reads, with a comment on
+ *   what each key controls and its unit.
  * - Ship defaults that are safe in every app. OAuth stays off until the host app enables it,
  *   and no OAuth route may serve anything while it is off.
  * - Keep names recognizable as the package's own: cfg under mcp and routes under /mcp, except
