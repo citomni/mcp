@@ -31,7 +31,7 @@ namespace CitOmni\Mcp\Boot;
  * - Keep names recognizable as the package's own: cfg under mcp and routes under /mcp, except
  *   the OAuth discovery paths that RFC 8414 and RFC 9728 place under /.well-known.
  */
-final class Registry {
+class Registry {
 
 	// Services. Not used: tools, policies and helpers are instantiated explicitly.
 	// public const array MAP_COMMON = [];
