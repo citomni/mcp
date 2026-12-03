@@ -150,8 +150,9 @@ The package ships this baseline in `CFG_HTTP`, shown here without the `oauth` no
 		'secret_keys' => ['mcp.client_token.1', 'mcp.client_token.2'],
 	],
 	'http' => [
-		'allowed_hosts'  => [],
-		'max_body_bytes' => 4_194_304,
+		'allowed_hosts'   => [],
+		'allowed_origins' => [],
+		'max_body_bytes'  => 4_194_304,
 	],
 	'session' => [
 		'dir' => CITOMNI_APP_PATH . '/var/state/mcp_sessions',
@@ -176,13 +177,14 @@ The package ships this baseline in `CFG_HTTP`, shown here without the `oauth` no
 | `tools` | Tool name => tool class. The map merges like any cfg map, so the app's tools come in addition to `ping`. `'ping' => null` removes a tool that an earlier layer added. |
 | `auth.secret_keys` | Keys in the secrets store whose values are accepted as bearer tokens. Keys missing from the store are skipped. `[]` disables fixed tokens; access is anonymous only when OAuth is also disabled. |
 | `oauth` | The optional OAuth authorization server, disabled by default. See [OAuth setup](docs/oauth.md). |
-| `http.allowed_hosts` | Hosts accepted in `Origin` or `Host` besides the host of `CITOMNI_PUBLIC_ROOT_URL`. Without port. |
+| `http.allowed_hosts` | Hosts accepted in `Host` besides the host of `CITOMNI_PUBLIC_ROOT_URL`. Without port. |
+| `http.allowed_origins` | Origins accepted in `Origin` besides the request's own origin and the origin of `CITOMNI_PUBLIC_ROOT_URL`, as `scheme://host[:port]`, for example a browser-based client on another origin. |
 | `http.max_body_bytes` | Largest request body read. A larger body gets 413. |
 | `session.dir`, `session.ttl` | Where handshake-era sessions are stored (one file each) and how many seconds a session lives after its last request. |
 | `cache.ttl_ms` | How long 2026-07-28 clients may cache `tools/list` and `server/discover`, in milliseconds. The scope is always `private`. |
 | `log.file` | File name for the `log` service: `var/logs/mcp.jsonl` by default. Access, SDK, and OAuth audit lines all go there. |
 | `log.access` | One access line per request. |
-| `log.sdk_level` | Lowest PSR-3 level the SDK logs at, `debug` to `emergency`; null logs nothing. From `info` down, the SDK logs every raw message of a handshake-era client, tool arguments included; `debug` adds the arguments of 2026-07-28 tool calls and structured results. |
+| `log.sdk_level` | Lowest PSR-3 level the SDK logs at, `debug` to `emergency`; null logs nothing. `debug` adds the raw messages, the tool arguments, and the structured results. |
 
 The package's cfg is HTTP-only: the endpoint is the only consumer.
 
@@ -248,6 +250,7 @@ The contract:
 - **Definition.** `DEFINITION` has the wire shape of an MCP tool: `inputSchema` (required, a JSON Schema of type `object`), and optionally `title`, `description`, `annotations`, `outputSchema`, `_meta`, and `icons`. An empty `properties` map is sent as `{}`.
 - **Arguments.** The SDK validates the arguments against `inputSchema` before `execute()` runs. A violation never reaches the tool; the client gets JSON-RPC -32602 with the reason.
 - **Result.** A string becomes one text block. An array or object becomes one text block of pretty-printed JSON and the same data as `structuredContent`. `Mcp\Schema\Content\*` objects and a `CallToolResult` are sent as they are.
+- **Output schema.** With `outputSchema` in `DEFINITION`, the SDK validates the structured data of a result against it. A result that breaks it reaches the client as a result with `isError: true` and the validation errors instead of the data, and the SDK logs it at `error`. Return `new \stdClass()` for an empty object, because `[]` is sent as an array.
 - **Errors the model should see.** Throw `Mcp\Exception\ToolCallException`. The client gets a result with `isError: true` and the message, and the model can react, for example by correcting a path.
 - **Other exceptions.** Any other throwable is a server error. The client gets JSON-RPC -32603 without details, and the SDK logs the exception at `error` in `var/logs/mcp.jsonl`. These failures never reach the global error handler, because the SDK answers the client itself.
 - **Construction.** Every request that builds the server constructs every registered tool as `new $class($app, $client)`, also for `tools/list`. Keep the constructor and an optional `init()` cheap; resolve services in `execute()`.
@@ -298,7 +301,7 @@ A request runs through these steps:
 | 202 | A notification, which has no response |
 | 400 | A malformed or inconsistent request; in the 2026-07-28 era also a JSON-RPC error, such as invalid arguments or a crashed tool |
 | 401 | No valid bearer token; with OAuth enabled, the challenge names the protected-resource metadata and the scope |
-| 403 | `Origin` or `Host` is not an allowed host, or an OAuth access token arrives over another scheme, host, or port than the issuer's |
+| 403 | `Host` is not an allowed host, `Origin` is not an allowed origin, or an OAuth access token arrives over another scheme, host, or port than the issuer's |
 | 404 | An unknown or expired session id, after which the client must send `initialize` again; in the 2026-07-28 era also an unknown method |
 | 405 | `GET` or another method the route does not allow |
 | 413 | A body above `mcp.http.max_body_bytes`, or above PHP's `post_max_size` |
@@ -326,7 +329,7 @@ All three kinds of line go to `var/logs/mcp.jsonl` through the `log` service, wh
 | `tool_error` | `true` when the tool returned a result with `isError` |
 | `ms` | Time from the start of the controller to the response, in milliseconds |
 
-**SDK lines** (`mcp.sdk`) at or above `mcp.log.sdk_level`, with the level in the context. Exceptions are reduced to class, message, code, file, line, trace, and previous exceptions. At the default level `error` they are mainly tool exceptions other than `ToolCallException`, and unknown tool names.
+**SDK lines** (`mcp.sdk`) at or above `mcp.log.sdk_level`, with the level in the context. Exceptions are reduced to class, message, code, file, line, trace, and previous exceptions. At the default level `error` they are mainly tool exceptions other than `ToolCallException`, unknown tool names, and results that break their tool's `outputSchema`.
 
 **OAuth audit lines** (`mcp.oauth`), when OAuth is enabled: the outcome of every approval step, token request, and detected replay, with owner, client, and IP. They never contain tokens, codes, passwords, or request bodies. See [OAuth setup](docs/oauth.md).
 
@@ -337,10 +340,10 @@ Configuration errors and failures to build the server do not appear here. They r
 ## Security
 
 - **Tokens.** Use 32 random bytes or more, keep them only in the secrets store, and give each client its own. The token never reaches the SDK or a log: the bridge removes the `Authorization` header before the SDK sees the request.
-- **DNS rebinding.** The SDK refuses a request whose `Origin`, or `Host` when there is no `Origin`, is not the host of `CITOMNI_PUBLIC_ROOT_URL` or listed in `mcp.http.allowed_hosts`. The check reads the raw `Host` header, not the proxy-aware host of the Request service, so behind a proxy that rewrites `Host` the rewritten host must be listed. In `dev` without an absolute `http.base_url`, the Kernel derives `CITOMNI_PUBLIC_ROOT_URL` from the request's own `Host`, so the check only bites with an absolute `http.base_url`, which `stage` and `prod` require anyway.
+- **DNS rebinding.** The SDK refuses a request whose `Host` is neither the host of `CITOMNI_PUBLIC_ROOT_URL` nor listed in `mcp.http.allowed_hosts`, and a request with an `Origin` that is neither the request's own origin, the origin of `CITOMNI_PUBLIC_ROOT_URL`, nor listed in `mcp.http.allowed_origins`. An origin includes the scheme and the port, and a host in `allowed_hosts` does not by itself admit an `Origin` on that host. The `Host` check reads the raw `Host` header, not the proxy-aware host of the Request service, so behind a proxy that rewrites `Host` the rewritten host must be listed. The request's own origin is the scheme, host, and port of the Request service. In `dev` without an absolute `http.base_url`, the Kernel derives `CITOMNI_PUBLIC_ROOT_URL` from the request's own `Host`, so the check only bites with an absolute `http.base_url`, which `stage` and `prod` require anyway.
 - **Network.** Claude connects from Anthropic's [published outbound range](https://platform.claude.com/docs/en/api/ip-addresses), `160.79.104.0/21` at the time of writing. A firewall rule can limit the endpoint to it, in addition to the token.
 - **Tools are your code.** The package exposes exactly the tools in `mcp.tools`. Annotations such as `readOnlyHint` are hints for the client; a tool is read-only only if its code is.
-- **Arguments in logs.** Tool arguments are logged from `sdk_level` `info` down, and structured results at `debug`. Keep the default `error` in production if they can carry personal data. With `zend.exception_ignore_args` off, the exception traces logged at `error` carry string arguments too, cut to 15 bytes by PHP; the Authorization header is a `#[\SensitiveParameter]` and never among them.
+- **Arguments in logs.** Tool arguments and structured results are logged at `sdk_level` `debug`. Keep the default `error` in production if they can carry personal data. With `zend.exception_ignore_args` off, the exception traces logged at `error` carry string arguments too, cut to 15 bytes by PHP; the Authorization header is a `#[\SensitiveParameter]` and never among them.
 - **Request size.** `mcp.http.max_body_bytes` caps the body the SDK reads, and the Kernel answers a body above `post_max_size` with 413 before routing.
 
 ---

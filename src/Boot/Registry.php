@@ -134,10 +134,16 @@ class Registry {
 
 
 			'http' => [
-				// Hosts accepted in Origin or Host besides the host of CITOMNI_PUBLIC_ROOT_URL
-				// (DNS rebinding protection), without port. A list, so the app replaces it.
-				'allowed_hosts'  => [],
-				'max_body_bytes' => 4_194_304,  // Largest request body read, in bytes. A larger body gets 413.
+				// Hosts accepted in Host besides the host of CITOMNI_PUBLIC_ROOT_URL (DNS rebinding
+				// protection), without port. A list, so the app replaces it.
+				'allowed_hosts'   => [],
+
+				// Origins accepted in Origin besides the request's own origin and the origin of
+				// CITOMNI_PUBLIC_ROOT_URL (DNS rebinding protection), as scheme://host[:port], such
+				// as a browser-based client on another origin. A list, so the app replaces it.
+				'allowed_origins' => [],
+
+				'max_body_bytes'  => 4_194_304,  // Largest request body read, in bytes. A larger body gets 413.
 			],
 
 
@@ -160,9 +166,8 @@ class Registry {
 				'file'      => 'mcp',  // Log file for access, SDK and OAuth audit lines: var/logs/<file>.jsonl.
 				'access'    => true,   // true writes one access line per request.
 
-				// Lowest PSR-3 level the SDK logs at (debug ... emergency); null logs nothing. From
-				// info down, the raw messages of handshake-era clients are logged, tool arguments
-				// included.
+				// Lowest PSR-3 level the SDK logs at (debug ... emergency); null logs nothing. debug
+				// adds the raw messages, the tool arguments and the structured results.
 				'sdk_level' => 'error',
 			],
 		],

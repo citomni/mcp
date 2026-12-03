@@ -6,7 +6,7 @@ End-to-end checks of the `/mcp` endpoint: a real CitOmni HTTP app with `citomni/
 php tests/http/run.php
 ```
 
-Expected: `34 passed, 0 failed`
+Expected: `36 passed, 0 failed`
 
 The suite needs the packages. Without them in `CITOMNI_TEST_VENDOR`, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`; the [README](../../README.md#testing) says what the directory must hold.
 
@@ -36,6 +36,7 @@ Routing and transport:
 
 - `GET` gets 405 from the router with `POST` and `DELETE` in `Allow`.
 - A foreign `Host` or `Origin` gets 403, and a host from `mcp.http.allowed_hosts` is accepted.
+- In `Origin`, the request's own origin, the origin of the base URL, and an origin from `mcp.http.allowed_origins` are accepted. Another port, or a host from `mcp.http.allowed_hosts` alone, gets 403.
 - A body above `mcp.http.max_body_bytes` gets 413.
 - `?_perf` does not append the Kernel's footer to the JSON-RPC body.
 

@@ -114,15 +114,17 @@ final class ServerFactory {
 	 * Wrap a PSR-7 request in the SDK's Streamable HTTP transport.
 	 *
 	 * Behavior:
-	 * - DNS rebinding protection is the only middleware. It accepts the hosts in
-	 *   mcp.http.allowed_hosts and the host of CITOMNI_PUBLIC_ROOT_URL.
+	 * - DNS rebinding protection is the only middleware. Its allowed hosts are the hosts in
+	 *   mcp.http.allowed_hosts and the host of CITOMNI_PUBLIC_ROOT_URL, and its allowed origins
+	 *   are the origins in mcp.http.allowed_origins and the origin of CITOMNI_PUBLIC_ROOT_URL.
 	 * - mcp.http.max_body_bytes is the transport's body limit.
 	 *
 	 * @param ServerRequestInterface $request The MCP request.
 	 * @param ResponseFactoryInterface&StreamFactoryInterface $factory PSR-17 factory for responses and bodies.
 	 * @param LoggerInterface $logger Logger for the SDK.
 	 * @return StreamableHttpTransport Transport for Server::run().
-	 * @throws McpConfigException When mcp.http.allowed_hosts is not a list of non-empty strings.
+	 * @throws McpConfigException When mcp.http.allowed_hosts or mcp.http.allowed_origins is not a list of non-empty strings.
+	 * @see \Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware::process()  How Host and Origin are checked against them.
 	 */
 	public function transport(ServerRequestInterface $request, ResponseFactoryInterface&StreamFactoryInterface $factory, LoggerInterface $logger): StreamableHttpTransport {
 		return new StreamableHttpTransport(
@@ -130,7 +132,12 @@ final class ServerFactory {
 			responseFactory: $factory,
 			streamFactory: $factory,
 			logger: $logger,
-			middleware: [new DnsRebindingProtectionMiddleware($this->allowedHosts(), $factory, $factory)],
+			middleware: [new DnsRebindingProtectionMiddleware(
+				allowedHosts: $this->allowedHosts(),
+				allowedOrigins: $this->allowedOrigins(),
+				responseFactory: $factory,
+				streamFactory: $factory,
+			)],
 			maxBodyBytes: (int)$this->app->cfg->mcp->http->max_body_bytes,
 		);
 	}
@@ -226,6 +233,40 @@ final class ServerFactory {
 		}
 
 		return \array_values(\array_unique($hosts));
+	}
+
+
+	/**
+	 * List the origins that the DNS rebinding check accepts besides the request's own.
+	 *
+	 * @return list<string> mcp.http.allowed_origins and the origin of CITOMNI_PUBLIC_ROOT_URL when it is defined, without duplicates.
+	 * @throws McpConfigException When mcp.http.allowed_origins is not a list of non-empty strings.
+	 */
+	private function allowedOrigins(): array {
+		$origins = $this->app->cfg->mcp->http->allowed_origins;
+		$origins = $origins instanceof Cfg ? $origins->toArray() : $origins;
+
+		if (!\is_array($origins) || !\array_is_list($origins)) {
+			throw new McpConfigException('mcp.http.allowed_origins must be a list of origins.');
+		}
+
+		if (\defined('CITOMNI_PUBLIC_ROOT_URL')) {
+			$url = \parse_url((string)\CITOMNI_PUBLIC_ROOT_URL);
+
+			// Keeps an explicit default port: assumes the SDK drops it before comparing, as
+			// browsers send none.
+			if (\is_array($url) && ($url['scheme'] ?? '') !== '' && ($url['host'] ?? '') !== '') {
+				$origins[] = $url['scheme'] . '://' . $url['host'] . (isset($url['port']) ? ':' . $url['port'] : '');
+			}
+		}
+
+		foreach ($origins as $origin) {
+			if (!\is_string($origin) || $origin === '') {
+				throw new McpConfigException('mcp.http.allowed_origins must contain non-empty strings only.');
+			}
+		}
+
+		return \array_values(\array_unique($origins));
 	}
 
 

@@ -298,7 +298,7 @@ $mcpTestApps = [];
 $mainCfg = [
 	'server' => ['name' => 'citomni-mcp-test', 'title' => 'CitOmni MCP test', 'version' => '9.9.9', 'instructions' => 'Test server.'],
 	'tools'  => ['echo' => EchoTool::class, 'fail' => FailingTool::class, 'crash' => CrashingTool::class, 'client' => ClientTool::class],
-	'http'   => ['allowed_hosts' => ['localhost'], 'max_body_bytes' => 65_536],
+	'http'   => ['allowed_hosts' => ['localhost'], 'allowed_origins' => ['https://client.example'], 'max_body_bytes' => 65_536],
 	'cache'  => ['ttl_ms' => 12_345],
 	'log'    => ['sdk_level' => 'debug'],
 ];
@@ -360,6 +360,27 @@ test('a foreign Host is refused with 403', static function () use ($main): void 
 test('a foreign Origin is refused with 403', static function () use ($main): void {
 	$response = rpc($main, initializeMessage(), ['Origin' => 'https://evil.example']);
 	check($response['status'] === 403, 'status ' . $response['status'] . ': ' . $response['body']);
+});
+
+test('the request\'s own origin and the origin of the base URL are accepted', static function () use ($main): void {
+	// On the allowed host localhost, the base URL's origin is not the request's own.
+	$host = ['Host' => 'localhost:' . $main->port];
+
+	foreach (['http://localhost:' . $main->port, 'http://127.0.0.1:' . $main->port] as $origin) {
+		$response = rpc($main, initializeMessage(), $host + ['Origin' => $origin]);
+		check($response['status'] === 200, $origin . ' answered ' . $response['status'] . ': ' . $response['body']);
+	}
+});
+
+test('an origin from mcp.http.allowed_origins is accepted, and an origin is not accepted for its host alone', static function () use ($main): void {
+	$listed = rpc($main, initializeMessage(), ['Origin' => 'https://client.example']);
+	check($listed['status'] === 200, 'https://client.example answered ' . $listed['status'] . ': ' . $listed['body']);
+
+	// A listed origin on another port, and an origin on the allowed host localhost.
+	foreach (['https://client.example:8443', 'http://localhost:6274'] as $origin) {
+		$response = rpc($main, initializeMessage(), ['Origin' => $origin]);
+		check($response['status'] === 403, $origin . ' answered ' . $response['status'] . ': ' . $response['body']);
+	}
 });
 
 test('a host from mcp.http.allowed_hosts is accepted', static function () use ($main): void {

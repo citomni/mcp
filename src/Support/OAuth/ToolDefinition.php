@@ -34,7 +34,7 @@ final class ToolDefinition extends Tool {
 	 */
 	public function __construct(Tool $tool, private readonly string $scope) {
 		parent::__construct($tool->name, $tool->title, $tool->inputSchema, $tool->description,
-			$tool->annotations, $tool->icons, $tool->meta, $tool->outputSchema);
+			$tool->annotations, $tool->icons, $tool->meta, $tool->outputSchema, $tool->execution);
 	}
 
 
